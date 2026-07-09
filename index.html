@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Praise Plinko</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(120% 90% at 50% 0%, #241C4E 0%, #171233 55%, #100C26 100%);
+    color: #F2EEFF;
+    font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 14px 10px 24px;
+    overflow-x: hidden;
+    touch-action: manipulation;
+  }
+  h1 {
+    margin: 0 0 8px; text-align: center;
+    font-size: clamp(28px, 8vw, 56px);
+    font-weight: 700; letter-spacing: 0.02em; line-height: 1.05;
+  }
+  h1 .gold { color: #FFD23F; text-shadow: 0 0 28px rgba(255,210,63,.4); }
+  .wrap { width: 100%; max-width: 640px; }
+  .lane-row {
+    display: grid; grid-template-columns: repeat(14, 1fr);
+    gap: 2px; padding: 0 2.8%;
+  }
+  .dropzone {
+    border: 1px solid rgba(255,210,63,0.4);
+    border-radius: 7px 7px 2px 2px;
+    background: linear-gradient(180deg,#463A85,#332A63);
+    color: #FFD87A; cursor: pointer; font-family: inherit;
+    font-size: clamp(10px,2.8vw,16px); padding: 6px 0 4px; line-height: 1;
+    transition: background .15s, transform .1s;
+  }
+  .dropzone:active { transform: translateY(2px); }
+  .dropzone:disabled {
+    border-color: rgba(255,255,255,0.06);
+    background: #2A2352; color: #6E639E; cursor: default;
+  }
+  canvas {
+    width: 100%; display: block; border-radius: 16px; margin: 2px 0 4px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .slot {
+    text-align: center; padding: 8px 0 7px;
+    border-radius: 2px 2px 8px 8px;
+    background: #241D4A; border: 1px solid rgba(255,255,255,0.07);
+    transition: transform .25s, box-shadow .25s, background .25s;
+  }
+  .slot .em { font-size: clamp(12px,3.4vw,24px); line-height: 1; }
+  .slot .lb {
+    writing-mode: vertical-rl; transform: rotate(180deg);
+    height: clamp(42px,12vw,72px); margin: 5px auto 0;
+    font-size: clamp(7px,2vw,12px); font-weight: 600;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    color: #8F84BE; overflow: hidden;
+  }
+  .slot.win {
+    background: #FFD23F; transform: translateY(-7px) scale(1.25);
+    box-shadow: 0 0 30px rgba(255,210,63,.65); z-index: 5; position: relative;
+  }
+  .slot.win .lb { color: #3A2E00; }
+  .controls { text-align: center; margin-top: 14px; }
+  #randomBtn {
+    font-family: inherit; font-weight: 700;
+    font-size: clamp(15px,4vw,21px); letter-spacing: 0.03em;
+    color: #241C00;
+    background: linear-gradient(180deg,#FFDE6B,#FFC93C);
+    border: none; border-radius: 999px; padding: 11px 38px; cursor: pointer;
+    box-shadow: 0 4px 22px rgba(255,201,60,.35);
+  }
+  #randomBtn:disabled {
+    background: linear-gradient(180deg,#8f8f8f,#6f6f6f);
+    box-shadow: none; cursor: default;
+  }
+  #fsBtn {
+    position: fixed; top: 10px; right: 12px; z-index: 50;
+    background: transparent; border: 1px solid rgba(255,255,255,0.18);
+    color: #9E93C9; border-radius: 8px; padding: 4px 10px;
+    font-size: 14px; cursor: pointer; font-family: inherit;
+  }
+  #splash {
+    position: fixed; inset: 0; display: none;
+    align-items: center; justify-content: center;
+    pointer-events: none; z-index: 45;
+  }
+  #splash.show { display: flex; animation: splashpop .45s cubic-bezier(.2,1.4,.4,1) forwards; }
+  #splash .card {
+    background: rgba(23,18,51,0.88); border: 2px solid #FFD23F;
+    border-radius: 24px; padding: clamp(16px,4vw,32px) clamp(28px,7vw,64px);
+    text-align: center; box-shadow: 0 0 60px rgba(255,210,63,.35);
+  }
+  #splash .duck { font-size: clamp(48px,14vw,96px); line-height: 1; }
+  #splash .name {
+    font-size: clamp(24px,7vw,52px); font-weight: 700;
+    color: #FFD23F; letter-spacing: 0.03em; margin-top: 6px;
+  }
+  .duckdrop {
+    position: fixed; top: 0; pointer-events: none; z-index: 40;
+    animation: duckfall linear forwards;
+  }
+  @keyframes duckfall {
+    0% { transform: translateY(-12vh) rotate(0deg); }
+    100% { transform: translateY(110vh) rotate(340deg); }
+  }
+  @keyframes splashpop {
+    0% { transform: scale(0.5); opacity: 0; }
+    60% { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slot, .dropzone { transition: none; }
+    .slot.win { transform: none; }
+    .duckdrop { display: none; }
+    #splash.show { animation: none; }
+  }
+</style>
+</head>
+<body>
+<button id="fsBtn" aria-label="Toggle fullscreen">⛶</button>
+<h1>PRAISE <span class="gold">PLINKO</span></h1>
+<div class="wrap">
+  <div class="lane-row" id="dropRow" aria-label="Choose a drop lane"></div>
+  <canvas id="board"></canvas>
+  <div class="lane-row" id="slotRow"></div>
+  <div class="controls">
+    <button id="randomBtn">DROP RANDOM</button>
+  </div>
+</div>
+<div id="splash">
+  <div class="card">
+    <div class="duck">🐤</div>
+    <div class="name">RUBBER DUCKY</div>
+  </div>
+</div>
+
+<script>
+// ─── PRAISE PLINKO · OFFLINE EDITION ─────────────────────────────
+// 14 slots, every instrument twice, two rubber ducky slots (lanes 3
+// and 10). Free bounces are biased away from the target duck; the
+// constraint solver forces convergence late. Always lands on a duck.
+
+const LANES = 14;
+const ROWS = 16;
+const DUCKS = [3, 10];
+
+const SLOTS = [
+  { emoji: "🎹", label: "Keys" },
+  { emoji: "🥁", label: "Drums" },
+  { emoji: "🎤", label: "Vocals" },
+  { emoji: "🐤", label: "Ducky" },
+  { emoji: "🎵", label: "Bass" },
+  { emoji: "🎸", label: "Guitar" },
+  { emoji: "🪕", label: "Banjo" },
+  { emoji: "🎸", label: "Guitar" },
+  { emoji: "🥁", label: "Drums" },
+  { emoji: "🎹", label: "Keys" },
+  { emoji: "🐤", label: "Ducky" },
+  { emoji: "🪕", label: "Banjo" },
+  { emoji: "🎤", label: "Vocals" },
+  { emoji: "🎵", label: "Bass" },
+];
+
+const reducedMotion = window.matchMedia &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function buildPath(start) {
+  const reach = ROWS / 2;
+  const options = DUCKS.filter(d => Math.abs(d - start) <= reach);
+  const target = options[Math.floor(Math.random() * options.length)];
+  let rightsNeeded = target - start + ROWS / 2;
+  const points = [start];
+  let lane = start;
+  for (let i = 0; i < ROWS; i++) {
+    const remaining = ROWS - i;
+    let goRight;
+    if (rightsNeeded >= remaining) goRight = true;
+    else if (rightsNeeded <= 0) goRight = false;
+    else if (lane <= 0) goRight = true;
+    else if (lane >= LANES - 1) goRight = false;
+    else if (Math.abs(lane - target) < 0.01) goRight = Math.random() < 0.5;
+    else {
+      const awayIsRight = lane > target;
+      goRight = Math.random() < 0.55 ? awayIsRight : !awayIsRight;
+    }
+    if (goRight) rightsNeeded--;
+    lane += goRight ? 0.5 : -0.5;
+    points.push(lane);
+  }
+  return { points, target };
+}
+
+// ── audio ──
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function tick(row) {
+  try {
+    const c = ensureAudio();
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = "sine";
+    o.frequency.value = 650 + row * 65 + Math.random() * 70;
+    g.gain.setValueAtTime(0.08, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.05);
+    o.connect(g).connect(c.destination);
+    o.start(); o.stop(c.currentTime + 0.06);
+  } catch (e) {}
+}
+function squeak() {
+  try {
+    const c = ensureAudio();
+    const t = c.currentTime;
+    [[t, 700, 1500, 0.14], [t + 0.16, 1300, 550, 0.18]].forEach(([start, f0, f1, dur]) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(f0, start);
+      o.frequency.exponentialRampToValueAtTime(f1, start + dur);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(0.16, start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      o.connect(g).connect(c.destination);
+      o.start(start); o.stop(start + dur + 0.02);
+    });
+  } catch (e) {}
+}
+
+// ── DOM setup ──
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+const dropRow = document.getElementById("dropRow");
+const slotRow = document.getElementById("slotRow");
+const randomBtn = document.getElementById("randomBtn");
+const splash = document.getElementById("splash");
+let busy = false;
+let animId = null;
+let W = 380, H = 500;
+
+const dropBtns = [];
+const slotEls = [];
+SLOTS.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.className = "dropzone";
+  b.textContent = "▾";
+  b.setAttribute("aria-label", "Drop ball above " + s.label);
+  b.addEventListener("click", () => drop(i));
+  dropRow.appendChild(b);
+  dropBtns.push(b);
+
+  const d = document.createElement("div");
+  d.className = "slot";
+  d.title = s.label;
+  d.innerHTML = '<div class="em">' + s.emoji + '</div><div class="lb">' + s.label + '</div>';
+  slotRow.appendChild(d);
+  slotEls.push(d);
+});
+
+randomBtn.addEventListener("click", () => drop(Math.floor(Math.random() * LANES)));
+document.getElementById("fsBtn").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen && document.exitFullscreen();
+  else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+});
+
+// ── geometry & drawing ──
+function measure() {
+  const availW = document.querySelector(".wrap").clientWidth;
+  W = Math.min(availW, 640);
+  H = Math.round(Math.min(W * 1.35, window.innerHeight * 0.58));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.height = H + "px";
+  drawBoard(null, null);
+}
+function laneToX(l) {
+  const padX = W * 0.028;
+  return padX + (l / (LANES - 1)) * (W - 2 * padX);
+}
+function rowToY(r) {
+  const top = H * 0.07, bottom = H * 0.91;
+  return top + (r / ROWS) * (bottom - top);
+}
+function drawBoard(ball, hitPeg) {
+  const dpr = window.devicePixelRatio || 1;
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  for (let r = 1; r <= ROWS; r++) {
+    const half = r % 2 === 1;
+    const count = half ? LANES - 1 : LANES;
+    for (let k = 0; k < count; k++) {
+      const lane = half ? k + 0.5 : k;
+      const x = laneToX(lane), y = rowToY(r);
+      const isHit = hitPeg && hitPeg.r === r && Math.abs(hitPeg.lane - lane) < 0.01;
+      ctx.beginPath();
+      ctx.arc(x, y, isHit ? 4.5 : 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = isHit ? "#FFAE45" : "#6B5FB8";
+      ctx.fill();
+    }
+  }
+  if (ball) {
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, Math.max(7, W * 0.013), 0, Math.PI * 2);
+    ctx.fillStyle = "#FFD23F";
+    ctx.shadowColor = "#FFD23F";
+    ctx.shadowBlur = 16;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(ball.x - 2.4, ball.y - 2.4, 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.7)";
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ── game flow ──
+function setBusy(b) {
+  busy = b;
+  dropBtns.forEach(btn => (btn.disabled = b));
+  randomBtn.disabled = b;
+  randomBtn.textContent = b ? "IN FLIGHT…" : "DROP RANDOM";
+}
+
+function drop(startLane) {
+  if (busy) return;
+  setBusy(true);
+  slotEls.forEach(el => el.classList.remove("win"));
+  const { points, target } = buildPath(startLane);
+  const segDurFor = seg => (reducedMotion ? 20 : 95 + seg * 14);
+  let seg = 0;
+  let segStart = performance.now();
+
+  function step(now) {
+    let t = (now - segStart) / segDurFor(seg);
+    if (t >= 1) {
+      tick(seg);
+      seg++; segStart = now; t = 0;
+      if (seg >= ROWS) { teeter(points, target); return; }
+    }
+    const l0 = points[seg], l1 = points[seg + 1];
+    const x = laneToX(l0) + (laneToX(l1) - laneToX(l0)) * t;
+    const y0 = rowToY(seg), y1 = rowToY(seg + 1);
+    const hop = -6 * Math.sin(Math.PI * Math.min(t * 1.6, 1));
+    drawBoard({ x, y: y0 + (y1 - y0) * (t * t) + hop }, { r: seg + 1, lane: l1 });
+    animId = requestAnimationFrame(step);
+  }
+  animId = requestAnimationFrame(step);
+}
+
+function teeter(points, target) {
+  const xCenter = laneToX(target);
+  const y = rowToY(ROWS);
+  const arrivedFromRight = points[ROWS - 1] > target;
+  const edge = laneToX(target + (arrivedFromRight ? 0.5 : -0.5)) - xCenter;
+  const dur = reducedMotion ? 40 : 700;
+  const t0 = performance.now();
+  function wob(now) {
+    const t = Math.min((now - t0) / dur, 1);
+    const amp = (1 - t) * edge;
+    drawBoard({ x: xCenter + amp * Math.cos(t * Math.PI * 3), y: y + t * 4 }, null);
+    if (t < 1) animId = requestAnimationFrame(wob);
+    else fall();
+  }
+  function fall() {
+    const y1 = H * 0.985;
+    const dur2 = reducedMotion ? 30 : 180;
+    const t1 = performance.now();
+    function f(now) {
+      const t = Math.min((now - t1) / dur2, 1);
+      drawBoard({ x: xCenter, y: y + (y1 - y) * (t * t) }, null);
+      if (t < 1) animId = requestAnimationFrame(f);
+      else land();
+    }
+    animId = requestAnimationFrame(f);
+  }
+  function land() {
+    squeak();
+    slotEls[target].classList.add("win");
+    showSplash();
+    setBusy(false);
+    setTimeout(() => drawBoard(null, null), reducedMotion ? 600 : 1800);
+  }
+  animId = requestAnimationFrame(wob);
+}
+
+function showSplash() {
+  splash.classList.add("show");
+  const ducks = [];
+  if (!reducedMotion) {
+    for (let i = 0; i < 14; i++) {
+      const s = document.createElement("span");
+      s.className = "duckdrop";
+      s.textContent = "🐤";
+      s.style.left = ((i * 7.3 + 3) % 100) + "%";
+      s.style.fontSize = (18 + ((i * 13) % 22)) + "px";
+      s.style.animationDuration = (1.3 + ((i * 7) % 10) / 10) + "s";
+      s.style.animationDelay = (((i * 11) % 8) / 10) + "s";
+      document.body.appendChild(s);
+      ducks.push(s);
+    }
+  }
+  setTimeout(() => {
+    splash.classList.remove("show");
+    ducks.forEach(d => d.remove());
+  }, reducedMotion ? 600 : 1800);
+}
+
+window.addEventListener("resize", measure);
+measure();
+</script>
+</body>
+</html>
